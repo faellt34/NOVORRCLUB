@@ -1,5 +1,5 @@
 import "@/App.css";
-import { BrowserRouter, HashRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { BrowserRouter, HashRouter, Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { AppProvider, useApp } from "@/context/AppContext";
 import { I18nProvider } from "@/context/I18nContext";
@@ -22,7 +22,7 @@ import AdminSettings from "@/pages/AdminSettings";
 import Diretor from "@/pages/Diretor";
 import { ForgotPassword, ResetPassword } from "@/pages/PasswordRecovery";
 
-const ROLE_HOME = { influencer: "/influencer", partner: "/parceiro", admin: "/admin" };
+import { rrHomeForRole, rrLoginPath } from "@/lib/pwaNavigation";
 
 const Splash = () => (
   <div className="min-h-screen flex items-center justify-center bg-[#F8F9FC]" data-testid="auth-loading">
@@ -32,14 +32,16 @@ const Splash = () => (
 
 const RoleRedirect = () => {
   const { user } = useApp();
-  return <Navigate to={ROLE_HOME[user.role]} replace />;
+  const location = useLocation();
+  return <Navigate to={rrHomeForRole(user.role, location.search)} replace />;
 };
 
 const Protected = ({ roles }) => {
   const { user } = useApp();
+  const location = useLocation();
   if (user === undefined) return <Splash />;
-  if (!user) return <Navigate to="/login" replace />;
-  if (roles && !roles.includes(user.role)) return <Navigate to={ROLE_HOME[user.role]} replace />;
+  if (!user) return <Navigate to={rrLoginPath(location)} replace />;
+  if (roles && !roles.includes(user.role)) return <Navigate to={rrHomeForRole(user.role)} replace />;
   return <Outlet />;
 };
 

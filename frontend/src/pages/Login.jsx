@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useLocation } from "react-router-dom";
 import { Eye, EyeOff, LogIn, Sparkles } from "lucide-react";
 import GoogleSignIn from "../components/GoogleSignIn";
 import { BrandLogo } from "../components/BrandLogo";
@@ -11,13 +11,14 @@ import { GlobeCanvas } from "../components/GlobeCanvas";
 import { api, apiError } from "../lib/api";
 import { Input } from "../components/ui/input";
 
-const ROLE_HOME = { influencer: "/influencer", partner: "/parceiro", admin: "/admin" };
+import { rrHomeForRole } from "../lib/pwaNavigation";
 
 
 export default function Login() {
   const { login } = useApp();
   const { t } = useT();
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -34,7 +35,7 @@ export default function Login() {
     try {
       const u = await login(em.trim(), pw);
       toast.success(`${t("welcome")}, ${u.nome.split(" ")[0]}!`);
-      navigate(ROLE_HOME[u.role] || "/");
+      navigate(rrHomeForRole(u.role, location.search), { replace: true });
     } catch (err) {
       setError(apiError(err));
     } finally {

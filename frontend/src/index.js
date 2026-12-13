@@ -13,6 +13,10 @@ const queryClient = new QueryClient({
   },
 });
 
+if (process.env.REACT_APP_PREVIEW_MODE === "true") {
+  document.querySelector('link[rel="manifest"]')?.setAttribute("href", "/manifest.preview.json");
+}
+
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
   <React.StrictMode>
