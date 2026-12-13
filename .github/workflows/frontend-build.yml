@@ -2,7 +2,7 @@ name: Frontend Build
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "integration/rrclub-retomada-20261213"]
   pull_request:
     branches: ["main"]
 
@@ -35,7 +35,7 @@ jobs:
         run: yarn build
         env:
           CI: false
-          REACT_APP_BACKEND_URL: ${{ secrets.REACT_APP_BACKEND_URL }}
+          REACT_APP_BACKEND_URL: ${{ github.ref_name == 'integration/rrclub-retomada-20261213' && 'https://rrclub-preview.invalid' || secrets.REACT_APP_BACKEND_URL }}
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
