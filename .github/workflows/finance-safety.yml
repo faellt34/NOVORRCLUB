@@ -1,0 +1,33 @@
+name: Finance safety checks
+on:
+  push:
+    branches:
+      - 'integration/rrclub-retomada-20261213'
+    paths:
+      - 'backend/**'
+      - '.github/workflows/finance-safety.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'frontend/src/pages/AdminDashboard.jsx'
+      - 'frontend/src/pages/AdminPayouts.jsx'
+      - '.github/workflows/finance-safety.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evidence-and-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile Python source
+        run: python -m compileall -q backend scripts
+      - name: Test finance evidence classification (no Stripe keys)
+        env:
+          PYTHONPATH: backend
+        run: python -m unittest discover -s backend/tests -p 'test_*evidence.py' -v
