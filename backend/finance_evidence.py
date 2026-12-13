@@ -65,15 +65,17 @@ def connect_account_evidence(account, expected_partner_id):
     charges = bool(account.get("charges_enabled"))
     payouts = bool(account.get("payouts_enabled"))
     transfers = (account.get("capabilities") or {}).get("transfers") == "active"
-    due = bool((account.get("requirements") or {}).get("currently_due"))
+    requirements = account.get("requirements") or {}
+    disabled_reason = requirements.get("disabled_reason")
+    due = bool(requirements.get("currently_due") or requirements.get("past_due"))
     return {
         "account_link_verified": linked_status,
         "charges_enabled": charges,
         "payouts_enabled": payouts,
         "transfers_active": transfers,
         "requirements_pending": due,
-        "disabled_reason": (account.get("requirements") or {}).get("disabled_reason"),
-        "ready_for_partner_transfer": bool(linked_status == "verified" and charges and payouts and transfers and not due),
+        "disabled_reason": disabled_reason,
+        "ready_for_partner_transfer": bool(linked_status == "verified" and charges and payouts and transfers and not due and not disabled_reason),
     }
 
 
