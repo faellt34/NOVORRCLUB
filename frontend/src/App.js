@@ -1,5 +1,5 @@
 import "@/App.css";
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { BrowserRouter, HashRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { AppProvider, useApp } from "@/context/AppContext";
 import { I18nProvider } from "@/context/I18nContext";
@@ -51,10 +51,13 @@ const PublicOnly = () => {
 };
 
 function App() {
+  const preview = process.env.REACT_APP_PREVIEW_MODE === "true";
+  const Router = preview ? HashRouter : BrowserRouter;
   return (
     <I18nProvider>
     <AppProvider>
-      <BrowserRouter>
+      <Router>
+        {preview && <div role="status" className="relative z-50 bg-amber-100 px-4 py-2 text-center text-xs font-semibold text-amber-950">Prévia visual · sem dados reais, login ou pagamentos. Não introduza credenciais.</div>}
         <Routes>
           <Route path="/privacidade" element={<Privacy />} />
           <Route path="/c/:code" element={<PublicCoupon />} />
@@ -90,7 +93,7 @@ function App() {
             </Route>
           </Route>
         </Routes>
-      </BrowserRouter>
+      </Router>
       <Toaster position="top-right" richColors />
     </AppProvider>
     </I18nProvider>
