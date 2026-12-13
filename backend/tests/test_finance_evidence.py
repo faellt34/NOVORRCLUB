@@ -115,5 +115,26 @@ class FinanceEvidenceTest(unittest.TestCase):
 
 
 
+    def test_missing_partner_link_is_blocked(self):
+        self.assertEqual(transfer_evidence(self.pi, self.charge, self.transfer, 90, None)["state"], "destination_unlinked")
+
+    def test_failed_payment_is_not_transfer(self):
+        self.assertEqual(transfer_evidence({**self.pi, "status": "requires_payment_method"}, self.charge, self.transfer, 90, "acct_partner")["state"], "payment_not_succeeded")
+
+    def test_disabled_reason_blocks_otherwise_active_account(self):
+        account = {"metadata": {"partner_id": "partner-A"}, "charges_enabled": True,
+                   "payouts_enabled": True, "capabilities": {"transfers": "active"},
+                   "requirements": {"currently_due": [], "disabled_reason": "under_review"}}
+        self.assertFalse(connect_account_evidence(account, "partner-A")["ready_for_partner_transfer"])
+
+    def test_past_due_requirements_block_transfer_readiness(self):
+        account = {"metadata": {"partner_id": "partner-A"}, "charges_enabled": True,
+                   "payouts_enabled": True, "capabilities": {"transfers": "active"},
+                   "requirements": {"currently_due": [], "past_due": ["individual.id_number"]}}
+        result = connect_account_evidence(account, "partner-A")
+        self.assertTrue(result["requirements_pending"])
+        self.assertFalse(result["ready_for_partner_transfer"])
+
+
 if __name__ == "__main__":
     unittest.main()
