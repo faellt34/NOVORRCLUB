@@ -222,7 +222,7 @@ export default function PublicCoupon() {
                     </div>
                     {currency !== "brl" && <input data-testid="public-pay-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email para receber o recibo (opcional)" className="w-full h-12 px-3 rounded-xl border border-slate-200 bg-slate-50 text-base" />}
                     {parsed >= 1 && <p data-testid="public-pay-preview" className="text-xs text-slate-600">Paga <b className="text-purple-700">{money(+(parsed * (1 - c.desconto / 100)).toFixed(2))}</b> em vez de {money(parsed)} · poupa {money(+(parsed * c.desconto / 100).toFixed(2))}</p>}
-                    <p className="text-[11px] text-slate-400 flex items-center gap-1"><Smartphone className="w-3 h-3" /> {currency === "brl" ? "Pix · pagamento seguro via Stripe" : "MB WAY · Cartão de débito/crédito · pagamento seguro via Stripe"}</p>
+                    <p className="text-[11px] text-slate-400 flex items-center gap-1"><Smartphone className="w-3 h-3" /> {currency === "brl" ? "Pix quando disponível · opções confirmadas no checkout Stripe" : "MB WAY quando disponível · cartão · opções confirmadas no checkout Stripe"}</p>
                   </div>
                 )}
                 {active
