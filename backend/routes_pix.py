@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 from core import db, NO_ID, now_iso, require_role
 from partner_access import partner_record
+from p5_rules import quote_minor, finite
 from payments.pix.checks import platform_checks, configuration_checks, receiving_status, webhook_checks
 
 router = APIRouter()
@@ -120,18 +121,15 @@ async def verify_accounts(partner, influencer):
 
 def totals(amount, discount, commission):
     try:
-        a, d, c = [Decimal(str(v)) for v in (amount, discount, commission)]
-        if not all(v.is_finite() for v in (a, d, c)) or not 1 <= a <= 10000 or d != 5 or c != 5:
+        # Keep the Pix charge in sync with the P5 amount shown to the customer.
+        # Round the discount first; rounding 95% instead can add a cent.
+        gross = finite(amount)
+        if not Decimal("1") <= gross <= Decimal("10000"):
             raise ValueError()
-        cents = lambda x: int(x.quantize(Decimal('1'), rounding=ROUND_HALF_UP))
-        gross = cents(a * 100)
-        net, fee = cents(gross * (100-d)/100), cents(gross*c/100)
-        if net < 50 or fee > net:
-            raise ValueError()
-        return gross, net, fee
+        quote = quote_minor(gross, discount, commission, "brl")
+        return quote["gross_minor"], quote["net_minor"], quote["commission_minor"]
     except (ValueError, ArithmeticError):
         raise HTTPException(400, 'Valor, desconto ou comissão inválidos; mínimo Pix R$ 0,50 após desconto')
-
 
 def trusted_origin(value):
     origin = value.rstrip('/')

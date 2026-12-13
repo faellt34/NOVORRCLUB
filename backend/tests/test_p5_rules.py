@@ -12,6 +12,10 @@ class P5PriceTest(unittest.TestCase):
         self.assertEqual((q["gross_minor"], q["discount_minor"], q["net_minor"]), (10000, 500, 9500))
         self.assertEqual(q["commission_percent_snapshot"], "5")
 
+    def test_half_cent_discount_and_commission_preserve_brazil_quote(self):
+        q = quote_minor("10.10", "5", "5", "brl")
+        self.assertEqual((q["gross_minor"], q["discount_minor"], q["net_minor"], q["commission_minor"]), (1010, 51, 959, 51))
+
     def test_cents_rounded_half_up(self):
         q = quote_minor("17.15", "5", "5", "eur")
         self.assertEqual(q["gross_minor"], 1715)
