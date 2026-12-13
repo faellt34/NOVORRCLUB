@@ -2,7 +2,7 @@ name: Frontend Build
 
 on:
   push:
-    branches: ["main", "integration/rrclub-retomada-20261213"]
+    branches: ["main", "integration/rrclub-retomada-20261213", "review/rrclub-parceiro-balcao-mobile-dez13"]
   pull_request:
     branches: ["main"]
 
@@ -38,7 +38,8 @@ jobs:
         run: yarn build
         env:
           CI: false
-          REACT_APP_BACKEND_URL: ${{ github.ref_name == 'integration/rrclub-retomada-20261213' && 'https://rrclub-preview.invalid' || secrets.REACT_APP_BACKEND_URL }}
+          REACT_APP_PREVIEW_MODE: ${{ startsWith(github.ref_name, 'review/rrclub-') && 'true' || 'false' }}
+          REACT_APP_BACKEND_URL: ${{ (github.ref_name == 'integration/rrclub-retomada-20261213' || startsWith(github.ref_name, 'review/rrclub-')) && 'https://rrclub-preview.invalid' || secrets.REACT_APP_BACKEND_URL }}
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4

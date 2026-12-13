@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { KpiCard } from "../components/KpiCard";
 import { useApp } from "../context/AppContext";
 import { useHashScroll } from "../lib/useHashScroll";
-import { CosmicHeader, HeaderStat } from "../components/CosmicHeader";
+import { CosmicHeader } from "../components/CosmicHeader";
 import { api, apiError, dashboardMoney as eur, moneyIn, reportCurrency, num, downloadCsv } from "../lib/api";
 import { Input } from "../components/ui/input";
 import { PageSkeleton } from "../components/PageSkeleton";
@@ -33,6 +33,7 @@ export default function PartnerDashboard() {
   const [p5Bill, setP5Bill] = useState(null);
   const [pixBill, setPixBill] = useState(null);
   const [lastReceipt, setLastReceipt] = useState(null);
+  const [historyExpanded, setHistoryExpanded] = useState(false);
   const [idemKey, setIdemKey] = useState(newKey);
   const [submitting, setSubmitting] = useState(false);
   const [iban, setIban] = useState("");
@@ -192,68 +193,20 @@ export default function PartnerDashboard() {
           </div>
           {live && <span data-testid="partner-live-badge" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-400/20 px-3 py-1 rounded-full"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot" /> ao vivo</span>}
         </div>
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2 sm:gap-3 mt-5 sm:mt-6">
-          <HeaderStat testId="partner-stat-count" label="Redenções" value={num(totals.count || 0)} sub="registadas" />
-          <HeaderStat testId="partner-stat-revenue" label="Valor registado" value={eur(Math.round(totals.revenue || 0))} sub="não conciliado" />
-          <HeaderStat testId="partner-stat-share" label="Parcela teórica" value="80%" sub={eur(Math.round((totals.revenue || 0) * 0.8))} accent />
-        </div>
-        <p className="text-[11px] text-white/50 mt-4">Histórico de resgates; não representa necessariamente pagamentos ou transferências confirmados.</p>
       </CosmicHeader>
 
-      <PartnerOnboarding currency={data.partner?.currency || "eur"} hasIban={!!data.partner?.iban} connect={connect} hasCampaign={campaigns.some((c) => c.status === "Ativa")} onIban={() => { setIban(data.partner?.iban || ""); setIbanEdit(true); document.getElementById("partner-iban-card")?.scrollIntoView({ behavior: "smooth" }); }} onConnect={startConnect} />
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 gap-4">
-        <KpiCard id="receita-atribuida" icon={Euro} label="Valor de resgates registados" live={totals.revenue} format={(v) => eur(Math.round(v))} flash={flash.revenue} trend={trend.revenue} />
-        <KpiCard id="redencoes" icon={Ticket} label="Redenções" live={totals.count} format={num} flash={flash.count} trend={trend.count} />
-        <KpiCard id="descontos" icon={BadgePercent} label="Descontos Concedidos" live={totals.discounts} format={(v) => eur(Math.round(v))} flash={flash.discounts} />
-        <KpiCard id="comissao-devida" icon={HandCoins} label="Comissão registada (não conciliada)" live={totals.commission} format={(v) => eur(Math.round(v))} flash={flash.commission} trend={trend.commission} />
-        <KpiCard id="ticket-medio" icon={Receipt} label="Ticket Médio" live={totals.ticket} format={(v) => eur(+v.toFixed(2))} flash={flash.ticket} />
-      </div>
-
-      {data.partner?.currency !== "brl" && <div data-testid="partner-iban-card" id="partner-iban-card" className="card-soft p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
-        <div className="flex items-center gap-3">
-          <span className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"><Landmark className="w-5 h-5" /></span>
-          <div>
-            <p className="text-sm font-semibold text-slate-900">Conta para receber pagamentos online (QR)</p>
-            <p className="text-xs text-slate-500">{data.partner?.iban ? <>IBAN <span className="font-mono" data-testid="partner-iban-value">{data.partner.iban.replace(/(.{4})/g, "$1 ").trim()}</span> · recebido online: <b className="text-emerald-600">{eur(totals.online_paid || 0)}</b></> : "Ainda sem IBAN — adicione para receber as transferências dos pagamentos por MB WAY/cartão."}</p>
-          </div>
-        </div>
-        {ibanEdit ? (
-          <form onSubmit={saveIban} className="flex flex-col min-[420px]:flex-row gap-2">
-            <Input data-testid="partner-iban-input" value={iban} onChange={(e) => setIban(e.target.value)} placeholder="PT50 0000 0000 0000 0000 0000 0" className="rounded-xl bg-slate-50 font-mono min-w-0 w-full min-[420px]:w-[280px] text-base" />
-            <button type="submit" data-testid="partner-iban-save" className="px-3 py-2 rounded-xl bg-purple-600 text-white text-xs font-semibold btn-press">Guardar</button>
-          </form>
-        ) : (
-          <button data-testid="partner-iban-edit" onClick={() => { setIban(data.partner?.iban || ""); setIbanEdit(true); }} className="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-purple-50 text-slate-700 text-xs font-semibold btn-press">{data.partner?.iban ? "Alterar IBAN" : "Adicionar IBAN"}</button>
-        )}
-      </div>}
-
-      <div data-testid="partner-connect-card" className="card-soft p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${(data.partner?.currency === "brl" ? connect?.receiving_ready : (connect?.charges_enabled && connect?.payouts_enabled)) ? "bg-emerald-50 text-emerald-600" : "bg-slate-100 text-slate-500"}`}><CheckCircle2 className="w-5 h-5" /></span>
-          <div>
-            <p className="text-sm font-semibold text-slate-900">Split automático dos pagamentos por QR (Stripe Connect)</p>
-            <p className="text-xs text-slate-500" data-testid="partner-connect-status">
-              {connect === null ? "A verificar..." : connect?.requires_admin_link ? (connect.reason || "Conta Stripe existente por associar. O administrador deve confirmar o ID Connect; não crie outra conta.") : connect.status_verified === false ? (connect.reason || "Estado Stripe por verificar; os dados guardados foram preservados.") : data.partner?.currency === "brl" && connect.available === false ? "Cadastro disponível. Os recebimentos Pix aguardam a configuração brasileira da plataforma; poderá associar a sua conta depois." : (data.partner?.currency === "brl" ? connect.receiving_ready : (connect.charges_enabled && connect.payouts_enabled)) ? <>Ativo — a sua parte é encaminhada ao saldo da conta Stripe; o depósito bancário segue os prazos da Stripe{connect.bank_last4 ? ` (••••${connect.bank_last4})` : ""}; {data.partner?.currency === "brl" ? "o influencer recebe a sua parte numa transferência separada." : "a comissão fica na plataforma."}</> : connect.connected ? "Onboarding iniciado — conclua os dados no Stripe para ativar as transferências automáticas." : "Ligue a sua conta bancária ao Stripe para receber automaticamente a sua parte de cada pagamento, sem transferências manuais."}
-            </p>
-          </div>
-        </div>
-        {(data.partner?.currency === "brl" ? !connect?.receiving_ready : !(connect?.charges_enabled && connect?.payouts_enabled)) && <button data-testid="partner-connect-button" disabled={connecting || connect === null || connect.status_verified === false || (data.partner?.currency === "brl" && connect.available === false)} onClick={startConnect} className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-white text-xs font-semibold btn-press shrink-0">{connecting ? "A abrir Stripe..." : connect?.connected ? "Continuar onboarding" : "Ativar split automático"}</button>}
-      </div>
-
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <div id="validar" data-testid="coupon-validation-card" className="card-soft p-5">
+        <div id="validar" data-testid="coupon-validation-card" className="card-soft p-4 sm:p-5 scroll-mt-20">
           <h3 className="text-lg font-semibold text-slate-900 mb-1">{p5Mode ? "P5 · Aprovar conta do cliente" : "Validação de Cupom"}</h3>
           <p className="text-xs text-slate-500 mb-4">{p5Mode ? "Leia o QR P5 do telemóvel do cliente; confirme o valor original da conta. O cliente paga depois." : "Escaneie o QR do cliente ou digite o código"}</p>
           <form onSubmit={handleValidate} className="space-y-3">
-            <div className="flex gap-2">
-              <Input data-testid="coupon-code-input" value={code} onChange={(e) => {
+            <div className="flex flex-col min-[420px]:flex-row gap-2">
+              <Input aria-label="Código do cupom" data-testid="coupon-code-input" value={code} onChange={(e) => {
                 const raw = e.target.value;
                 if (raw.startsWith("https://")) onDetected(raw);
                 else { setCode(raw); setP5ScanRef(""); setP5ScanRejected(false); setP5Bill(null); setIdemKey(newKey()); }
               }} placeholder="Ex.: ROBSON-LUXE-25" className="font-coupon uppercase rounded-xl bg-slate-50" />
-              <button type="button" data-testid="open-scanner-button" onClick={() => setScannerOpen(true)} className="shrink-0 w-10 h-10 rounded-xl bg-purple-600 hover:bg-purple-500 text-white flex items-center justify-center btn-press" title="Escanear QR">
-                <ScanLine className="w-[18px] h-[18px]" />
+              <button type="button" data-testid="open-scanner-button" onClick={() => setScannerOpen(true)} className="shrink-0 min-h-11 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white flex items-center justify-center gap-2 font-semibold text-sm btn-press" aria-label="Ler código QR">
+                <ScanLine className="w-[18px] h-[18px]" aria-hidden="true" /> Ler QR
               </button>
             </div>
             {code.trim().length >= 4 && (
@@ -319,6 +272,79 @@ export default function PartnerDashboard() {
           )}
         </div>
 
+      <div className="grid grid-cols-2 gap-2 sm:gap-4">
+        <div data-testid="partner-stat-count"><KpiCard id="redencoes" icon={Ticket} label="Vendas online confirmadas" live={totals.count} format={num} flash={flash.count} trend={trend.count} /></div>
+        <div data-testid="partner-stat-revenue"><KpiCard id="receita-atribuida" icon={Euro} label="Valor das vendas online" live={totals.revenue} format={eur} flash={flash.revenue} trend={trend.revenue} /></div>
+      </div>
+      <p className="text-sm text-slate-600">Valor original das vendas confirmadas na Stripe. Não é saldo disponível nem depósito bancário.</p>
+        <div id="historico" data-testid="redemption-history-card" className="card-soft p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-slate-900">Últimas vendas online</h3>
+            <button data-testid="export-csv-button" onClick={exportCsv} className="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg btn-press">
+              <Download className="w-3.5 h-3.5" /> Exportar CSV
+            </button>
+          </div>
+          <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+            {redemptions.slice(0, historyExpanded ? undefined : 3).map((r) => (
+              <div key={r.id} data-testid={`redemption-${r.id}`} className={`audit-item flex items-center justify-between gap-2 pb-3 border-b border-slate-50 last:border-0 ${r.enter ? "enter" : ""}`}>
+                <div className="min-w-0">
+                  <p className="font-coupon text-[11px] font-bold text-purple-700 truncate">{r.coupon}</p>
+                  <p className="text-xs text-slate-500">{new Date(r.date).toLocaleString("pt-PT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · {r.staff}</p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-sm font-bold text-slate-900">{moneyIn(r.amount, r.currency || "eur")}</p>
+                  <p className="text-xs text-slate-600">Comissão registada: {moneyIn(r.commission, r.currency || "eur")}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          {redemptions.length === 0 && <p className="text-sm text-slate-600">Ainda não há vendas online confirmadas neste relatório.</p>}
+          {redemptions.length > 3 && <button type="button" className="mt-2 min-h-11 text-sm font-semibold text-purple-700" aria-expanded={historyExpanded} onClick={() => setHistoryExpanded(!historyExpanded)}>{historyExpanded ? "Mostrar menos" : "Ver todo o histórico"}</button>}
+        </div>
+      <section aria-labelledby="partner-receiving-title" className="space-y-3">
+        <h2 id="partner-receiving-title" className="text-lg font-semibold text-slate-900">Recebimentos</h2>
+      <PartnerOnboarding currency={data.partner?.currency || "eur"} hasIban={!!data.partner?.iban} connect={connect} hasCampaign={campaigns.some((c) => c.status === "Ativa")} onIban={() => { setIban(data.partner?.iban || ""); setIbanEdit(true); document.getElementById("partner-iban-card")?.scrollIntoView({ behavior: "smooth" }); }} onConnect={startConnect} />
+
+      {data.partner?.currency !== "brl" && <div data-testid="partner-iban-card" id="partner-iban-card" className="card-soft p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+        <div className="flex items-center gap-3">
+          <span className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"><Landmark className="w-5 h-5" /></span>
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Conta para receber pagamentos online (QR)</p>
+            <p className="text-xs text-slate-500">{data.partner?.iban ? <>IBAN <span className="font-mono" data-testid="partner-iban-value">{data.partner.iban.replace(/(.{4})/g, "$1 ").trim()}</span> · clientes pagaram online: <b className="text-emerald-600">{eur(totals.online_paid || 0)}</b></> : "IBAN não registado. Guarde os dados e verifique a situação da conta Stripe para receber."}</p>
+          </div>
+        </div>
+        {ibanEdit ? (
+          <form onSubmit={saveIban} className="flex flex-col min-[420px]:flex-row gap-2">
+            <Input data-testid="partner-iban-input" value={iban} onChange={(e) => setIban(e.target.value)} placeholder="PT50 0000 0000 0000 0000 0000 0" className="rounded-xl bg-slate-50 font-mono min-w-0 w-full min-[420px]:w-[280px] text-base" />
+            <button type="submit" data-testid="partner-iban-save" className="px-3 py-2 rounded-xl bg-purple-600 text-white text-xs font-semibold btn-press">Guardar</button>
+          </form>
+        ) : (
+          <button data-testid="partner-iban-edit" onClick={() => { setIban(data.partner?.iban || ""); setIbanEdit(true); }} className="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-purple-50 text-slate-700 text-xs font-semibold btn-press">{data.partner?.iban ? "Alterar IBAN" : "Adicionar IBAN"}</button>
+        )}
+      </div>}
+
+      <div data-testid="partner-connect-card" className="card-soft p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${(data.partner?.currency === "brl" ? connect?.receiving_ready : (connect?.charges_enabled && connect?.payouts_enabled)) ? "bg-emerald-50 text-emerald-600" : "bg-slate-100 text-slate-500"}`}><CheckCircle2 className="w-5 h-5" /></span>
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Split automático dos pagamentos por QR (Stripe Connect)</p>
+            <p className="text-xs text-slate-500" data-testid="partner-connect-status">
+              {connect === null ? "A verificar..." : connect?.requires_admin_link ? (connect.reason || "Conta Stripe existente por associar. O administrador deve confirmar o ID Connect; não crie outra conta.") : connect.status_verified === false ? (connect.reason || "Estado Stripe por verificar; os dados guardados foram preservados.") : data.partner?.currency === "brl" && connect.available === false ? "Cadastro disponível. Os recebimentos Pix aguardam a configuração brasileira da plataforma; poderá associar a sua conta depois." : (data.partner?.currency === "brl" ? connect.receiving_ready : (connect.charges_enabled && connect.payouts_enabled)) ? <>Conta conectada. Uma transferência ao saldo Stripe não confirma um depósito bancário{connect.bank_last4 ? ` (••••${connect.bank_last4})` : ""}; {data.partner?.currency === "brl" ? "o influencer recebe a sua parte numa transferência separada." : "no P5, a comissão do criador é separada da parcela da RRClub."}</> : connect.connected ? "Onboarding iniciado — conclua os dados no Stripe para ativar as transferências automáticas." : "Ligue a sua conta bancária ao Stripe para receber automaticamente a sua parte de cada pagamento, sem transferências manuais."}
+            </p>
+          </div>
+        </div>
+        {(data.partner?.currency === "brl" ? !connect?.receiving_ready : !(connect?.charges_enabled && connect?.payouts_enabled)) && <button data-testid="partner-connect-button" disabled={connecting || connect === null || connect.status_verified === false || (data.partner?.currency === "brl" && connect.available === false)} onClick={startConnect} className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-white text-xs font-semibold btn-press shrink-0">{connecting ? "A abrir Stripe..." : connect?.connected ? "Continuar onboarding" : "Ativar split automático"}</button>}
+      </div>
+
+      </section>
+      <details className="card-soft p-4">
+        <summary className="font-semibold cursor-pointer">Desempenho e comissões registadas</summary>
+        <div className="mt-4 space-y-4">      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 gap-4">
+        <KpiCard id="descontos" icon={BadgePercent} label="Descontos Concedidos" live={totals.discounts} format={(v) => eur(v)} flash={flash.discounts} />
+        <KpiCard id="comissao-devida" icon={HandCoins} label="Comissão registada (não conciliada)" live={totals.commission} format={(v) => eur(v)} flash={flash.commission} trend={trend.commission} />
+        <KpiCard id="ticket-medio" icon={Receipt} label="Ticket Médio" live={totals.ticket} format={(v) => eur(+v.toFixed(2))} flash={flash.ticket} />
+      </div>
+
         <div data-testid="influencer-leaderboard-card" className="card-soft p-5">
           <h3 className="text-lg font-semibold text-slate-900 mb-4">Top Influencers</h3>
           <div className="space-y-4">
@@ -339,29 +365,8 @@ export default function PartnerDashboard() {
           </div>
         </div>
 
-        <div id="historico" data-testid="redemption-history-card" className="card-soft p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-slate-900">Histórico</h3>
-            <button data-testid="export-csv-button" onClick={exportCsv} className="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg btn-press">
-              <Download className="w-3.5 h-3.5" /> Exportar CSV
-            </button>
-          </div>
-          <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
-            {redemptions.map((r) => (
-              <div key={r.id} data-testid={`redemption-${r.id}`} className={`audit-item flex items-center justify-between gap-2 pb-3 border-b border-slate-50 last:border-0 ${r.enter ? "enter" : ""}`}>
-                <div className="min-w-0">
-                  <p className="font-coupon text-[11px] font-bold text-purple-700 truncate">{r.coupon}</p>
-                  <p className="text-xs text-slate-500">{new Date(r.date).toLocaleString("pt-PT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · {r.staff}</p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-sm font-bold text-slate-900">{eur(r.amount)}</p>
-                  <p className="text-xs text-emerald-600">+{eur(r.commission)} com.</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+</div>
+      </details>
 
       <QrScannerDialog open={scannerOpen} onOpenChange={setScannerOpen} onDetected={onDetected} preserveRaw />
       <CouponQrDialog campaign={qrCampaign} open={!!qrCampaign} onOpenChange={(o) => !o && setQrCampaign(null)} />
@@ -369,7 +374,15 @@ export default function PartnerDashboard() {
       <div data-testid="partner-campaigns-card" className="card-soft p-5">
         <h3 className="text-lg font-semibold text-slate-900 mb-1">Os seus cupões QR</h3>
         <p className="text-xs text-slate-500 mb-4">Descarregue o QR ou o cartaz A5 para colocar na mesa / balcão</p>
-        <div className="overflow-x-auto -mx-5 px-5">
+        <div className="space-y-3 sm:hidden" data-testid="partner-campaigns-list">
+          {campaigns.map((c) => <div key={c.id} className="min-w-0 rounded-xl border border-slate-200 p-3">
+            <div className="flex flex-wrap gap-2 items-start justify-between"><p className="min-w-0 break-words font-semibold text-slate-900">{c.nome}</p><StatusBadge status={c.status} /></div>
+            <p className="mt-1 break-words text-sm text-slate-600">{c.cupom} · {c.influencer} · {c.desconto}% desconto</p>
+            <button type="button" onClick={() => setQrCampaign(c)} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-purple-50 px-3 text-sm font-semibold text-purple-700"><QrCode className="w-4 h-4" aria-hidden="true" /> QR / Cartaz</button>
+          </div>)}
+          {!campaigns.length && <p className="text-sm text-slate-600">Ainda não há campanhas neste mercado.</p>}
+        </div>
+        <div className="hidden sm:block overflow-x-auto -mx-5 px-5">
           <table className="w-full text-sm" data-testid="partner-campaigns-table">
             <thead><tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-slate-100"><th className="pb-3 pr-4 font-semibold">Campanha</th><th className="pb-3 pr-4 font-semibold">Cupom</th><th className="pb-3 pr-4 font-semibold">Influencer</th><th className="pb-3 pr-4 font-semibold">Desconto</th><th className="pb-3 pr-4 font-semibold">Status</th><th className="pb-3 font-semibold text-right">QR / Cartaz</th></tr></thead>
             <tbody>
