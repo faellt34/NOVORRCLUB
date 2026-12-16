@@ -1,3 +1,4 @@
+import { Link, useLocation } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import { Euro, Ticket, BadgePercent, HandCoins, Receipt, ScanLine, Download, CheckCircle2, Landmark, QrCode } from "lucide-react";
 import { toast } from "sonner";
@@ -21,6 +22,8 @@ const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-$
 
 export default function PartnerDashboard() {
   const { user, refreshUnread } = useApp();
+  const { hash, search } = useLocation();
+  const screen = hash === "#validar" ? "counter" : hash === "#recebimentos" ? "payments" : hash === "#conta" ? "account" : !hash && new URLSearchParams(search).has("connect") ? "payments" : "overview";
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [code, setCode] = useState("");
@@ -194,16 +197,15 @@ export default function PartnerDashboard() {
           {live && <span data-testid="partner-live-badge" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-400/20 px-3 py-1 rounded-full"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot" /> ao vivo</span>}
         </div>
       </CosmicHeader>
-      <nav aria-label="Atalhos do parceiro" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[["validar", "Balcão"], ["historico", "Vendas"], ["recebimentos", "Recebimentos"], ["campanhas", "Campanhas"]].map(([id, label]) => (
-          <button key={id} type="button" onClick={() => {
-            const section = document.getElementById(id);
-            section?.focus({ preventScroll: true });
-            section?.scrollIntoView({ block: "start" });
-          }} className="flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-800 hover:border-purple-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-700">{label}</button>
+      <nav aria-label="Áreas do parceiro" className="hidden grid-cols-4 gap-2 lg:grid">
+        {[["overview", "/parceiro", "Visão"], ["counter", "/parceiro#validar", "Balcão"], ["payments", "/parceiro#recebimentos", "Pagamentos"], ["account", "/parceiro#conta", "Conta"]].map(([key,to,label]) => (
+          <Link key={key} to={to} aria-current={screen===key ? "page" : undefined} className={`flex min-h-11 items-center justify-center rounded-xl border px-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-700 ${screen===key ? "border-purple-300 bg-purple-50 text-purple-800" : "border-slate-200 bg-white text-slate-700"}`}>{label}</Link>
         ))}
       </nav>
-
+      {screen !== "counter" && (p5Bill || pixBill) && (
+        <Link to="/parceiro#validar" className="flex min-h-11 items-center rounded-xl border border-purple-200 bg-purple-50 px-4 text-sm font-semibold text-purple-900">Voltar à conta aberta no Balcão</Link>
+      )}
+      <section hidden={screen !== "counter"} aria-label="Balcão" data-testid="partner-panel-counter">
         <div id="validar" tabIndex={-1} data-testid="coupon-validation-card" className="card-soft p-4 sm:p-5 scroll-mt-20">
           <h3 className="text-lg font-semibold text-slate-900 mb-1">{p5Mode ? "P5 · Aprovar conta do cliente" : "Validação de Cupom"}</h3>
           <p className="text-xs text-slate-500 mb-4">{p5Mode ? "Leia o QR P5 do telemóvel do cliente; confirme o valor original da conta. O cliente paga depois." : "Escaneie o QR do cliente ou digite o código"}</p>
@@ -282,7 +284,12 @@ export default function PartnerDashboard() {
             </div>
           )}
         </div>
-
+      </section>
+      <section hidden={screen !== "overview"} aria-label="Visão" data-testid="partner-panel-overview" className="space-y-4">
+        <div className="flex flex-wrap gap-2">
+          <Link to="/parceiro#campanhas" className="inline-flex min-h-11 items-center rounded-xl border bg-white px-3 text-sm font-semibold text-purple-800">Ver campanhas</Link>
+          <Link to="/parceiro#historico" className="inline-flex min-h-11 items-center rounded-xl border bg-white px-3 text-sm font-semibold text-purple-800">Histórico de vendas</Link>
+        </div>
       <div className="grid grid-cols-2 gap-2 sm:gap-4">
         <div data-testid="partner-stat-count"><KpiCard id="redencoes" icon={Ticket} label="Vendas online confirmadas" live={totals.count} format={num} flash={flash.count} trend={trend.count} /></div>
         <div data-testid="partner-stat-revenue"><KpiCard id="receita-atribuida" icon={Euro} label="Valor das vendas online" live={totals.revenue} format={eur} flash={flash.revenue} trend={trend.revenue} /></div>
@@ -312,6 +319,68 @@ export default function PartnerDashboard() {
           {redemptions.length === 0 && <p className="text-sm text-slate-600">Ainda não há vendas online confirmadas neste relatório.</p>}
           {redemptions.length > 3 && <button type="button" className="mt-2 min-h-11 text-sm font-semibold text-purple-700" aria-expanded={historyExpanded} onClick={() => setHistoryExpanded(!historyExpanded)}>{historyExpanded ? "Mostrar menos" : "Ver todo o histórico"}</button>}
         </div>
+      <details className="card-soft p-4">
+        <summary className="font-semibold cursor-pointer">Desempenho e comissões registadas</summary>
+        <div className="mt-4 space-y-4">      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 gap-4">
+        <KpiCard id="descontos" icon={BadgePercent} label="Descontos Concedidos" live={totals.discounts} format={(v) => eur(v)} flash={flash.discounts} />
+        <KpiCard id="comissao-devida" icon={HandCoins} label="Comissão registada (não conciliada)" live={totals.commission} format={(v) => eur(v)} flash={flash.commission} trend={trend.commission} />
+        <KpiCard id="ticket-medio" icon={Receipt} label="Ticket Médio" live={totals.ticket} format={(v) => eur(+v.toFixed(2))} flash={flash.ticket} />
+      </div>
+
+        <div data-testid="influencer-leaderboard-card" className="card-soft p-5">
+          <h3 className="text-lg font-semibold text-slate-900 mb-4">Top Influencers</h3>
+          <div className="space-y-4">
+            {leaderboard.map((inf, i) => (
+              <div key={inf.id} data-testid={`leaderboard-row-${inf.id}`} className="flex items-center gap-3">
+                <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${i === 0 ? "bg-purple-600 text-white" : "bg-slate-100 text-slate-500"}`}>{i + 1}</span>
+                <img src={inf.avatar} alt={inf.nome} className="w-9 h-9 rounded-full object-cover" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-slate-900 truncate">{inf.nome}</p>
+                  <p className="text-xs text-slate-500">{inf.handle} · {num(inf.redemptions)} redenções</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-bold text-slate-900">{eur(Math.round(inf.revenue))}</p>
+                  <p className="text-xs text-purple-600 font-medium">{eur(Math.round(inf.commission))} comissão</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+</div>
+      </details>
+      <div id="campanhas" tabIndex={-1} data-testid="partner-campaigns-card" className="card-soft scroll-mt-20 p-5">
+        <h3 className="text-lg font-semibold text-slate-900 mb-1">Os seus cupões QR</h3>
+        <p className="text-xs text-slate-500 mb-4">Descarregue o QR ou o cartaz A5 para colocar na mesa / balcão</p>
+        <div className="space-y-3 sm:hidden" data-testid="partner-campaigns-list">
+          {campaigns.map((c) => <div key={c.id} className="min-w-0 rounded-xl border border-slate-200 p-3">
+            <div className="flex flex-wrap gap-2 items-start justify-between"><p className="min-w-0 break-words font-semibold text-slate-900">{c.nome}</p><StatusBadge status={c.status} /></div>
+            <p className="mt-1 break-words text-sm text-slate-600">{c.cupom} · {c.influencer} · {c.desconto}% desconto</p>
+            <button type="button" onClick={() => setQrCampaign(c)} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-purple-50 px-3 text-sm font-semibold text-purple-700"><QrCode className="w-4 h-4" aria-hidden="true" /> QR / Cartaz</button>
+          </div>)}
+          {!campaigns.length && <p className="text-sm text-slate-600">Ainda não há campanhas neste mercado.</p>}
+        </div>
+        <div className="hidden sm:block overflow-x-auto -mx-5 px-5">
+          <table className="w-full text-sm" data-testid="partner-campaigns-table">
+            <thead><tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-slate-100"><th className="pb-3 pr-4 font-semibold">Campanha</th><th className="pb-3 pr-4 font-semibold">Cupom</th><th className="pb-3 pr-4 font-semibold">Influencer</th><th className="pb-3 pr-4 font-semibold">Desconto</th><th className="pb-3 pr-4 font-semibold">Status</th><th className="pb-3 font-semibold text-right">QR / Cartaz</th></tr></thead>
+            <tbody>
+              {campaigns.map((c) => (
+                <tr key={c.id} data-testid={`partner-campaign-row-${c.id}`} className="border-b border-slate-50 last:border-0 hover:bg-purple-50/40">
+                  <td className="py-3 pr-4 font-semibold text-slate-900">{c.nome}</td>
+                  <td className="py-3 pr-4"><span className="font-coupon text-[11px] font-bold text-purple-700 bg-purple-50 px-2 py-1 rounded-md">{c.cupom}</span></td>
+                  <td className="py-3 pr-4 text-slate-600">{c.influencer}</td>
+                  <td className="py-3 pr-4 text-slate-600">{c.desconto}%</td>
+                  <td className="py-3 pr-4"><StatusBadge status={c.status} /></td>
+                  <td className="py-3 text-right"><button data-testid={`partner-campaign-qr-${c.id}`} onClick={() => setQrCampaign(c)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg btn-press"><QrCode className="w-3.5 h-3.5" /> QR / Cartaz</button></td>
+                </tr>
+              ))}
+              {campaigns.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-slate-400" data-testid="partner-campaigns-empty">Ainda sem cupões — o admin cria a campanha com o seu influencer.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      </section>
+      <section hidden={screen !== "payments"} aria-label="Pagamentos" data-testid="partner-panel-payments">
       <section id="recebimentos" tabIndex={-1} aria-labelledby="partner-receiving-title" className="scroll-mt-20 space-y-3">
         <h2 id="partner-receiving-title" className="text-lg font-semibold text-slate-900">Recebimentos</h2>
       <PartnerOnboarding currency={data.partner?.currency || "eur"} hasIban={!!data.partner?.iban} connect={connect} hasCampaign={campaigns.some((c) => c.status === "Ativa")} onIban={() => { setIban(data.partner?.iban || ""); setIbanEdit(true); document.getElementById("partner-iban-card")?.scrollIntoView({ behavior: "smooth" }); }} onConnect={startConnect} />
@@ -348,70 +417,17 @@ export default function PartnerDashboard() {
       </div>
 
       </section>
-      <details className="card-soft p-4">
-        <summary className="font-semibold cursor-pointer">Desempenho e comissões registadas</summary>
-        <div className="mt-4 space-y-4">      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 gap-4">
-        <KpiCard id="descontos" icon={BadgePercent} label="Descontos Concedidos" live={totals.discounts} format={(v) => eur(v)} flash={flash.discounts} />
-        <KpiCard id="comissao-devida" icon={HandCoins} label="Comissão registada (não conciliada)" live={totals.commission} format={(v) => eur(v)} flash={flash.commission} trend={trend.commission} />
-        <KpiCard id="ticket-medio" icon={Receipt} label="Ticket Médio" live={totals.ticket} format={(v) => eur(+v.toFixed(2))} flash={flash.ticket} />
-      </div>
-
-        <div data-testid="influencer-leaderboard-card" className="card-soft p-5">
-          <h3 className="text-lg font-semibold text-slate-900 mb-4">Top Influencers</h3>
-          <div className="space-y-4">
-            {leaderboard.map((inf, i) => (
-              <div key={inf.id} data-testid={`leaderboard-row-${inf.id}`} className="flex items-center gap-3">
-                <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${i === 0 ? "bg-purple-600 text-white" : "bg-slate-100 text-slate-500"}`}>{i + 1}</span>
-                <img src={inf.avatar} alt={inf.nome} className="w-9 h-9 rounded-full object-cover" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 truncate">{inf.nome}</p>
-                  <p className="text-xs text-slate-500">{inf.handle} · {num(inf.redemptions)} redenções</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-bold text-slate-900">{eur(Math.round(inf.revenue))}</p>
-                  <p className="text-xs text-purple-600 font-medium">{eur(Math.round(inf.commission))} comissão</p>
-                </div>
-              </div>
-            ))}
-          </div>
+      </section>
+      <section hidden={screen !== "account"} id="conta" tabIndex={-1} aria-labelledby="partner-account-title" data-testid="partner-panel-account" className="card-soft scroll-mt-20 space-y-3 p-4">
+        <h2 id="partner-account-title" className="text-lg font-bold text-slate-900">Minha conta</h2>
+        <p className="text-sm text-slate-700">{data.partner?.nome || user.nome}</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Link to="/mensagens" className="inline-flex min-h-11 items-center rounded-xl border border-slate-200 px-3 font-semibold text-purple-800">Mensagens</Link>
+          <Link to="/notificacoes" className="inline-flex min-h-11 items-center rounded-xl border border-slate-200 px-3 font-semibold text-purple-800">Notificações</Link>
         </div>
-
-</div>
-      </details>
-
+      </section>
       <QrScannerDialog open={scannerOpen} onOpenChange={setScannerOpen} onDetected={onDetected} preserveRaw />
       <CouponQrDialog campaign={qrCampaign} open={!!qrCampaign} onOpenChange={(o) => !o && setQrCampaign(null)} />
-
-      <div id="campanhas" tabIndex={-1} data-testid="partner-campaigns-card" className="card-soft scroll-mt-20 p-5">
-        <h3 className="text-lg font-semibold text-slate-900 mb-1">Os seus cupões QR</h3>
-        <p className="text-xs text-slate-500 mb-4">Descarregue o QR ou o cartaz A5 para colocar na mesa / balcão</p>
-        <div className="space-y-3 sm:hidden" data-testid="partner-campaigns-list">
-          {campaigns.map((c) => <div key={c.id} className="min-w-0 rounded-xl border border-slate-200 p-3">
-            <div className="flex flex-wrap gap-2 items-start justify-between"><p className="min-w-0 break-words font-semibold text-slate-900">{c.nome}</p><StatusBadge status={c.status} /></div>
-            <p className="mt-1 break-words text-sm text-slate-600">{c.cupom} · {c.influencer} · {c.desconto}% desconto</p>
-            <button type="button" onClick={() => setQrCampaign(c)} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-purple-50 px-3 text-sm font-semibold text-purple-700"><QrCode className="w-4 h-4" aria-hidden="true" /> QR / Cartaz</button>
-          </div>)}
-          {!campaigns.length && <p className="text-sm text-slate-600">Ainda não há campanhas neste mercado.</p>}
-        </div>
-        <div className="hidden sm:block overflow-x-auto -mx-5 px-5">
-          <table className="w-full text-sm" data-testid="partner-campaigns-table">
-            <thead><tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-slate-100"><th className="pb-3 pr-4 font-semibold">Campanha</th><th className="pb-3 pr-4 font-semibold">Cupom</th><th className="pb-3 pr-4 font-semibold">Influencer</th><th className="pb-3 pr-4 font-semibold">Desconto</th><th className="pb-3 pr-4 font-semibold">Status</th><th className="pb-3 font-semibold text-right">QR / Cartaz</th></tr></thead>
-            <tbody>
-              {campaigns.map((c) => (
-                <tr key={c.id} data-testid={`partner-campaign-row-${c.id}`} className="border-b border-slate-50 last:border-0 hover:bg-purple-50/40">
-                  <td className="py-3 pr-4 font-semibold text-slate-900">{c.nome}</td>
-                  <td className="py-3 pr-4"><span className="font-coupon text-[11px] font-bold text-purple-700 bg-purple-50 px-2 py-1 rounded-md">{c.cupom}</span></td>
-                  <td className="py-3 pr-4 text-slate-600">{c.influencer}</td>
-                  <td className="py-3 pr-4 text-slate-600">{c.desconto}%</td>
-                  <td className="py-3 pr-4"><StatusBadge status={c.status} /></td>
-                  <td className="py-3 text-right"><button data-testid={`partner-campaign-qr-${c.id}`} onClick={() => setQrCampaign(c)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg btn-press"><QrCode className="w-3.5 h-3.5" /> QR / Cartaz</button></td>
-                </tr>
-              ))}
-              {campaigns.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-slate-400" data-testid="partner-campaigns-empty">Ainda sem cupões — o admin cria a campanha com o seu influencer.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </div>
     </div>
   );
 }
