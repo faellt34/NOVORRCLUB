@@ -1,13 +1,13 @@
 {
-  "name": "R-Conekta · Prévia visual",
-  "short_name": "R-Conekta Prévia",
-  "description": "Cupons, QR e comissões para influencers e parceiros de experiências de luxo.",
-  "start_url": "/#/login",
+  "name": "RR Club · Prévia",
+  "short_name": "RR Club Teste",
+  "description": "Campanhas, cupons e vendas confirmadas para lojas e criadores.",
+  "start_url": "/#/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#08040E",
-  "theme_color": "#203047",
+  "background_color": "#f7f6fc",
+  "theme_color": "#21143a",
   "lang": "pt-PT",
   "icons": [
     {
