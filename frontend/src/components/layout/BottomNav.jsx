@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { LayoutDashboard, ScanLine, Bell, MessageSquare, FileText, Settings, Wallet, Megaphone, Share2, Users } from "lucide-react";
 import { useApp } from "../../context/AppContext";
@@ -29,13 +30,27 @@ const TABS = {
 const scrollToHash = (to) => {
   const id = to.split("#")[1];
   const el = id ? document.getElementById(id) : null;
-  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-  else if (!id) window.scrollTo({ top: 0, behavior: "smooth" });
+  if (el) {
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: "start" });
+    return true;
+  }
+  if (!id) window.scrollTo({ top: 0 });
+  return !id;
 };
 
 export const BottomNav = () => {
   const { user, unread } = useApp();
   const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (!hash || scrollToHash(pathname + hash)) return;
+    const observer = new MutationObserver(() => {
+      if (scrollToHash(pathname + hash)) observer.disconnect();
+    });
+    observer.observe(document.querySelector("main") || document.body, { childList: true, subtree: true });
+    const timer = window.setTimeout(() => observer.disconnect(), 5000);
+    return () => { observer.disconnect(); window.clearTimeout(timer); };
+  }, [pathname, hash]);
   const tabs = TABS[user?.role] || [];
   if (!tabs.length) return null;
   const current = pathname + hash;
