@@ -25,7 +25,11 @@ function createDemoApi() {
   const receipts = new Map();
   return {
     async get(path) {
-      if (path === "/dashboard/partner") return { data: { partner: { id: "demo", nome: "Loja demonstrativa", currency: "eur" }, totals: { count: 0, revenue: 0, discounts: 0, commission: 0, ticket: 0 }, trend: {}, leaderboard: [], redemptions: [], campaigns: [] } };
+      if (path === "/dashboard/partner") {
+        const redemptions = [...receipts.values()].reverse();
+        const sum = redemptions.reduce((acc, r) => acc + Math.round(r.amount * 100), 0);
+        return { data: { partner: { id: "demo", nome: "Loja demonstrativa", currency: "eur" }, totals: { count: redemptions.length, revenue: sum / 100, discounts: 0, commission: 0, ticket: 0 }, trend: {}, leaderboard: [], redemptions, campaigns: [] } };
+      }
       if (path === "/public/p5/config") return { data: { currencies: {} } };
       if (path === "/partner/connect/status") return { data: { connected: false, available: false, status_verified: false } };
       if (path === "/coupons/preview/" + DEMO_CODE) return { data: campaign };
@@ -35,7 +39,7 @@ function createDemoApi() {
       if (path !== "/redemptions" || body.code.trim().toUpperCase() !== DEMO_CODE || !Number.isFinite(body.amount) || body.amount <= 0 || body.amount > 10000) throw new Error("Use RR-DEMO e um valor fictício até €10.000. Nenhuma operação real está disponível.");
       const key = Math.round(body.amount * 100);
       if (receipts.has(key)) return { data: { duplicate: true, record: receipts.get(key) } };
-      const record = { id: "DEMO-" + (receipts.size + 1), coupon: DEMO_CODE, amount: key / 100, commission: 0, currency: "eur", rate: 0 };
+      const record = { id: "DEMO-" + (receipts.size + 1), coupon: DEMO_CODE, amount: key / 100, date: new Date().toISOString(), staff: "Demonstração", commission: 0, currency: "eur", rate: 0 };
       receipts.set(key, record);
       return { data: { duplicate: false, record } };
     },
@@ -172,7 +176,7 @@ export default function PartnerDashboard({ demo = false }) {
         return;
       }
       const { data: res } = await partnerApi.post("/redemptions", { code, amount: parsedAmount, idempotency_key: idemKey });
-      if (isDemo) { toast[res.duplicate ? "warning" : "success"](res.duplicate ? "Simulação repetida: nenhum novo registo." : "Código validado na simulação. Nenhuma cobrança ou venda."); setLastReceipt(res.record); return; }
+      if (isDemo) { toast[res.duplicate ? "warning" : "success"](res.duplicate ? "Simulação repetida: nenhum novo registo." : "Código validado na simulação. Nenhuma cobrança ou venda."); setLastReceipt(res.record); await load(); return; }
       if (res.duplicate) toast.warning("Pedido repetido — redenção já registada (idempotência server-side).");
       else toast.success(`Venda validada! Comissão de ${moneyIn(res.record.commission, res.record.currency || "eur")} registada (taxa travada ${(res.record.rate * 100).toFixed(0)}%).`);
       setLastReceipt(res.record);
@@ -312,13 +316,13 @@ export default function PartnerDashboard({ demo = false }) {
         </div>
 
       <div className="grid grid-cols-2 gap-2 sm:gap-4">
-        <div data-testid="partner-stat-count"><KpiCard id="redencoes" icon={Ticket} label="Vendas online confirmadas" live={totals.count} format={num} flash={flash.count} trend={trend.count} /></div>
-        <div data-testid="partner-stat-revenue"><KpiCard id="receita-atribuida" icon={Euro} label="Valor das vendas online" live={totals.revenue} format={eur} flash={flash.revenue} trend={trend.revenue} /></div>
+        <div data-testid="partner-stat-count"><KpiCard id="redencoes" icon={Ticket} label={isDemo ? "Cupons simulados" : "Vendas online confirmadas"} live={totals.count} format={num} flash={flash.count} trend={trend.count} /></div>
+        <div data-testid="partner-stat-revenue"><KpiCard id="receita-atribuida" icon={Euro} label={isDemo ? "Valor fictício" : "Valor das vendas online"} live={totals.revenue} format={eur} flash={flash.revenue} trend={trend.revenue} /></div>
       </div>
-      <p className="text-sm text-slate-600">Valor original das vendas confirmadas na Stripe. Não é saldo disponível nem depósito bancário.</p>
+      <p className="text-sm text-slate-600">{isDemo ? "Dados desta sessão de demonstração. Nenhum pagamento, repasse ou venda real." : "Valor original das vendas confirmadas na Stripe. Não é saldo disponível nem depósito bancário."}</p>
         <div id="historico" tabIndex={-1} data-testid="redemption-history-card" className="card-soft scroll-mt-20 p-4 sm:p-5">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-slate-900">Últimas vendas online</h3>
+            <h3 className="text-lg font-semibold text-slate-900">{isDemo ? "Histórico da simulação" : "Últimas vendas online"}</h3>
             <button data-testid="export-csv-button" onClick={exportCsv} className="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg btn-press">
               <Download className="w-3.5 h-3.5" /> Exportar CSV
             </button>
@@ -337,7 +341,7 @@ export default function PartnerDashboard({ demo = false }) {
               </div>
             ))}
           </div>
-          {redemptions.length === 0 && <p className="text-sm text-slate-600">Ainda não há vendas online confirmadas neste relatório.</p>}
+          {redemptions.length === 0 && <p className="text-sm text-slate-600">{isDemo ? "Nenhum cupom simulado ainda." : "Ainda não há vendas online confirmadas neste relatório."}</p>}
           {redemptions.length > 3 && <button type="button" className="mt-2 min-h-11 text-sm font-semibold text-purple-700" aria-expanded={historyExpanded} onClick={() => setHistoryExpanded(!historyExpanded)}>{historyExpanded ? "Mostrar menos" : "Ver todo o histórico"}</button>}
         </div>
       <section id="recebimentos" tabIndex={-1} aria-labelledby="partner-receiving-title" className="scroll-mt-20 space-y-3">
