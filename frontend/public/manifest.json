@@ -1,13 +1,13 @@
 {
-  "name": "R-Conekta by RRClub",
-  "short_name": "R-Conekta",
-  "description": "Cupons, QR e comissões para influencers e parceiros de experiências de luxo.",
+  "name": "RR Club",
+  "short_name": "RR Club",
+  "description": "Campanhas, cupons e vendas confirmadas para lojas e criadores.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#08040E",
-  "theme_color": "#203047",
+  "background_color": "#f7f6fc",
+  "theme_color": "#21143a",
   "lang": "pt-PT",
   "icons": [
     {
@@ -35,7 +35,7 @@
       ]
     },
     {
-      "name": "Dashboard",
+      "name": "Abrir RR Club",
       "url": "/",
       "icons": [
         {
