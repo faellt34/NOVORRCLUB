@@ -196,11 +196,15 @@ export default function PartnerDashboard() {
       </CosmicHeader>
       <nav aria-label="Atalhos do parceiro" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[["validar", "Balcão"], ["historico", "Vendas"], ["recebimentos", "Recebimentos"], ["campanhas", "Campanhas"]].map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-800 hover:border-purple-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-700">{label}</a>
+          <button key={id} type="button" onClick={() => {
+            const section = document.getElementById(id);
+            section?.focus({ preventScroll: true });
+            section?.scrollIntoView({ block: "start" });
+          }} className="flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-800 hover:border-purple-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-700">{label}</button>
         ))}
       </nav>
 
-        <div id="validar" data-testid="coupon-validation-card" className="card-soft p-4 sm:p-5 scroll-mt-20">
+        <div id="validar" tabIndex={-1} data-testid="coupon-validation-card" className="card-soft p-4 sm:p-5 scroll-mt-20">
           <h3 className="text-lg font-semibold text-slate-900 mb-1">{p5Mode ? "P5 · Aprovar conta do cliente" : "Validação de Cupom"}</h3>
           <p className="text-xs text-slate-500 mb-4">{p5Mode ? "Leia o QR P5 do telemóvel do cliente; confirme o valor original da conta. O cliente paga depois." : "Escaneie o QR do cliente ou digite o código"}</p>
               <button type="button" data-testid="open-scanner-button" onClick={() => setScannerOpen(true)} className="w-full min-h-12 px-3 rounded-xl bg-purple-700 hover:bg-purple-600 text-white flex items-center justify-center gap-2 font-semibold text-sm btn-press" aria-label="Ler código QR">
@@ -284,7 +288,7 @@ export default function PartnerDashboard() {
         <div data-testid="partner-stat-revenue"><KpiCard id="receita-atribuida" icon={Euro} label="Valor das vendas online" live={totals.revenue} format={eur} flash={flash.revenue} trend={trend.revenue} /></div>
       </div>
       <p className="text-sm text-slate-600">Valor original das vendas confirmadas na Stripe. Não é saldo disponível nem depósito bancário.</p>
-        <div id="historico" data-testid="redemption-history-card" className="card-soft scroll-mt-20 p-4 sm:p-5">
+        <div id="historico" tabIndex={-1} data-testid="redemption-history-card" className="card-soft scroll-mt-20 p-4 sm:p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-slate-900">Últimas vendas online</h3>
             <button data-testid="export-csv-button" onClick={exportCsv} className="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg btn-press">
@@ -308,7 +312,7 @@ export default function PartnerDashboard() {
           {redemptions.length === 0 && <p className="text-sm text-slate-600">Ainda não há vendas online confirmadas neste relatório.</p>}
           {redemptions.length > 3 && <button type="button" className="mt-2 min-h-11 text-sm font-semibold text-purple-700" aria-expanded={historyExpanded} onClick={() => setHistoryExpanded(!historyExpanded)}>{historyExpanded ? "Mostrar menos" : "Ver todo o histórico"}</button>}
         </div>
-      <section id="recebimentos" aria-labelledby="partner-receiving-title" className="scroll-mt-20 space-y-3">
+      <section id="recebimentos" tabIndex={-1} aria-labelledby="partner-receiving-title" className="scroll-mt-20 space-y-3">
         <h2 id="partner-receiving-title" className="text-lg font-semibold text-slate-900">Recebimentos</h2>
       <PartnerOnboarding currency={data.partner?.currency || "eur"} hasIban={!!data.partner?.iban} connect={connect} hasCampaign={campaigns.some((c) => c.status === "Ativa")} onIban={() => { setIban(data.partner?.iban || ""); setIbanEdit(true); document.getElementById("partner-iban-card")?.scrollIntoView({ behavior: "smooth" }); }} onConnect={startConnect} />
 
@@ -378,7 +382,7 @@ export default function PartnerDashboard() {
       <QrScannerDialog open={scannerOpen} onOpenChange={setScannerOpen} onDetected={onDetected} preserveRaw />
       <CouponQrDialog campaign={qrCampaign} open={!!qrCampaign} onOpenChange={(o) => !o && setQrCampaign(null)} />
 
-      <div id="campanhas" data-testid="partner-campaigns-card" className="card-soft scroll-mt-20 p-5">
+      <div id="campanhas" tabIndex={-1} data-testid="partner-campaigns-card" className="card-soft scroll-mt-20 p-5">
         <h3 className="text-lg font-semibold text-slate-900 mb-1">Os seus cupões QR</h3>
         <p className="text-xs text-slate-500 mb-4">Descarregue o QR ou o cartaz A5 para colocar na mesa / balcão</p>
         <div className="space-y-3 sm:hidden" data-testid="partner-campaigns-list">
