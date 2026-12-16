@@ -194,20 +194,30 @@ export default function PartnerDashboard() {
           {live && <span data-testid="partner-live-badge" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-400/20 px-3 py-1 rounded-full"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot" /> ao vivo</span>}
         </div>
       </CosmicHeader>
+      <nav aria-label="Atalhos do parceiro" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[["validar", "Balcão"], ["historico", "Vendas"], ["recebimentos", "Recebimentos"], ["campanhas", "Campanhas"]].map(([id, label]) => (
+          <button key={id} type="button" onClick={() => {
+            const section = document.getElementById(id);
+            section?.focus({ preventScroll: true });
+            section?.scrollIntoView({ block: "start" });
+          }} className="flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-800 hover:border-purple-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-700">{label}</button>
+        ))}
+      </nav>
 
-        <div id="validar" data-testid="coupon-validation-card" className="card-soft p-4 sm:p-5 scroll-mt-20">
+        <div id="validar" tabIndex={-1} data-testid="coupon-validation-card" className="card-soft p-4 sm:p-5 scroll-mt-20">
           <h3 className="text-lg font-semibold text-slate-900 mb-1">{p5Mode ? "P5 · Aprovar conta do cliente" : "Validação de Cupom"}</h3>
           <p className="text-xs text-slate-500 mb-4">{p5Mode ? "Leia o QR P5 do telemóvel do cliente; confirme o valor original da conta. O cliente paga depois." : "Escaneie o QR do cliente ou digite o código"}</p>
-          <form onSubmit={handleValidate} className="space-y-3">
-            <div className="flex flex-col min-[420px]:flex-row gap-2">
-              <Input aria-label="Código do cupom" data-testid="coupon-code-input" value={code} onChange={(e) => {
+              <button type="button" data-testid="open-scanner-button" onClick={() => setScannerOpen(true)} className="w-full min-h-12 px-3 rounded-xl bg-purple-700 hover:bg-purple-600 text-white flex items-center justify-center gap-2 font-semibold text-sm btn-press" aria-label="Ler código QR">
+                <ScanLine className="w-[18px] h-[18px]" aria-hidden="true" /> Ler QR
+              </button>
+          <form onSubmit={handleValidate} className="mt-4 space-y-3">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="partner-coupon-code" className="text-sm font-medium text-slate-700">Ou digite o código</label>
+              <Input id="partner-coupon-code" aria-label="Código do cupom" data-testid="coupon-code-input" value={code} onChange={(e) => {
                 const raw = e.target.value;
                 if (raw.startsWith("https://")) onDetected(raw);
                 else { setCode(raw); setP5ScanRef(""); setP5ScanRejected(false); setP5Bill(null); setIdemKey(newKey()); }
-              }} placeholder="Ex.: ROBSON-LUXE-25" className="font-coupon uppercase rounded-xl bg-slate-50" />
-              <button type="button" data-testid="open-scanner-button" onClick={() => setScannerOpen(true)} className="shrink-0 min-h-11 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white flex items-center justify-center gap-2 font-semibold text-sm btn-press" aria-label="Ler código QR">
-                <ScanLine className="w-[18px] h-[18px]" aria-hidden="true" /> Ler QR
-              </button>
+              }} placeholder="Ex.: ROBSON-LUXE-25" className="min-h-12 text-base font-coupon uppercase rounded-xl bg-slate-50" />
             </div>
             {code.trim().length >= 4 && (
               <div data-testid="coupon-preview" className={`text-xs px-3 py-2 rounded-lg ${preview?.status === "Ativa" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"}`}>
@@ -222,13 +232,14 @@ export default function PartnerDashboard() {
               </p>
             )}
             {p5Mode && (
-              <p data-testid="p5-qr-state" className={p5ScanRef ? "text-xs text-emerald-700" : "text-xs text-amber-700"}>
+              <p role="status" data-testid="p5-qr-state" className={p5ScanRef ? "text-xs text-emerald-700" : "text-xs text-amber-700"}>
                 {p5ScanRef ? "QR P5 capturado. Valor e desconto serão bloqueados no servidor." :
                   "Aguardando QR P5: o cupão público isoladamente não identifica o cliente."}
               </p>
             )}
             {p5ScanRejected && <p role="alert" className="text-xs text-red-700">O QR desta sessão não foi reconhecido; nenhuma venda será registada.</p>}
-            <Input data-testid="purchase-amount-input" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Valor da conta na moeda da campanha" inputMode="decimal" className="rounded-xl bg-slate-50" />
+            <label htmlFor="partner-purchase-amount" className="block text-sm font-medium text-slate-700">Valor original da conta</label>
+            <Input id="partner-purchase-amount" data-testid="purchase-amount-input" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Valor da conta na moeda da campanha" inputMode="decimal" className="min-h-12 text-base rounded-xl bg-slate-50" />
             {preview?.status === "Ativa" && parsedAmount > 0 && (
               <div data-testid="live-calculation" className="grid grid-cols-2 gap-2 text-xs">
                 <div className="bg-slate-50 rounded-lg px-3 py-2">
@@ -241,7 +252,7 @@ export default function PartnerDashboard() {
                 </div>
               </div>
             )}
-            <button type="submit" disabled={submitting || (preview?.currency === "brl" && !pixAvailable)} data-testid="validate-coupon-button" className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-white text-sm font-semibold btn-press">
+            <button type="submit" disabled={submitting || (preview?.currency === "brl" && !pixAvailable)} data-testid="validate-coupon-button" className="w-full min-h-12 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-white text-sm font-semibold btn-press">
               {submitting ? "A processar..." : p5Mode ? "Aprovar conta P5 (sem cobrar)" : preview?.currency === "brl" ? pixAvailable ? "Gerar cobrança Pix" : "Pix aguarda ativação" : "Validar Venda"}
             </button>
           </form>
@@ -277,7 +288,7 @@ export default function PartnerDashboard() {
         <div data-testid="partner-stat-revenue"><KpiCard id="receita-atribuida" icon={Euro} label="Valor das vendas online" live={totals.revenue} format={eur} flash={flash.revenue} trend={trend.revenue} /></div>
       </div>
       <p className="text-sm text-slate-600">Valor original das vendas confirmadas na Stripe. Não é saldo disponível nem depósito bancário.</p>
-        <div id="historico" data-testid="redemption-history-card" className="card-soft p-5">
+        <div id="historico" tabIndex={-1} data-testid="redemption-history-card" className="card-soft scroll-mt-20 p-4 sm:p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-slate-900">Últimas vendas online</h3>
             <button data-testid="export-csv-button" onClick={exportCsv} className="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg btn-press">
@@ -301,7 +312,7 @@ export default function PartnerDashboard() {
           {redemptions.length === 0 && <p className="text-sm text-slate-600">Ainda não há vendas online confirmadas neste relatório.</p>}
           {redemptions.length > 3 && <button type="button" className="mt-2 min-h-11 text-sm font-semibold text-purple-700" aria-expanded={historyExpanded} onClick={() => setHistoryExpanded(!historyExpanded)}>{historyExpanded ? "Mostrar menos" : "Ver todo o histórico"}</button>}
         </div>
-      <section aria-labelledby="partner-receiving-title" className="space-y-3">
+      <section id="recebimentos" tabIndex={-1} aria-labelledby="partner-receiving-title" className="scroll-mt-20 space-y-3">
         <h2 id="partner-receiving-title" className="text-lg font-semibold text-slate-900">Recebimentos</h2>
       <PartnerOnboarding currency={data.partner?.currency || "eur"} hasIban={!!data.partner?.iban} connect={connect} hasCampaign={campaigns.some((c) => c.status === "Ativa")} onIban={() => { setIban(data.partner?.iban || ""); setIbanEdit(true); document.getElementById("partner-iban-card")?.scrollIntoView({ behavior: "smooth" }); }} onConnect={startConnect} />
 
@@ -371,7 +382,7 @@ export default function PartnerDashboard() {
       <QrScannerDialog open={scannerOpen} onOpenChange={setScannerOpen} onDetected={onDetected} preserveRaw />
       <CouponQrDialog campaign={qrCampaign} open={!!qrCampaign} onOpenChange={(o) => !o && setQrCampaign(null)} />
 
-      <div data-testid="partner-campaigns-card" className="card-soft p-5">
+      <div id="campanhas" tabIndex={-1} data-testid="partner-campaigns-card" className="card-soft scroll-mt-20 p-5">
         <h3 className="text-lg font-semibold text-slate-900 mb-1">Os seus cupões QR</h3>
         <p className="text-xs text-slate-500 mb-4">Descarregue o QR ou o cartaz A5 para colocar na mesa / balcão</p>
         <div className="space-y-3 sm:hidden" data-testid="partner-campaigns-list">
