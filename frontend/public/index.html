@@ -3,8 +3,6 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#000000" />
-        <meta name="description" content="A product of emergent.sh" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet" />
@@ -22,23 +20,29 @@
         Learn how to configure a non-root public URL by running `npm run build`.
         -->
         <title>R-Conekta | RRClub</title>
-        <meta name="rrclub-ui-build" content="mobile3-stable-network-20261029" />
+        <meta name="rrclub-ui-build" content="rrclub-mobile-preview-20261216" />
         <link rel="manifest" href="/manifest.json" />
-        <meta name="theme-color" content="#7C3AED" />
+        <meta name="theme-color" content="#21143a" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="R-Conekta" />
+        <meta name="apple-mobile-web-app-title" content="RR Club" />
         <link rel="apple-touch-icon" href="/icon-192.png" />
-        <meta name="description" content="RRclub — cupons, QR e comissões para influencers e parceiros de experiências de luxo." />
+        <meta name="description" content="RR Club: campanhas, cupons e vendas confirmadas para lojas e criadores." />
         <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
-        <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
+        <script>
+            if ("%REACT_APP_PREVIEW_MODE%" !== "true") {
+                const script = document.createElement("script");
+                script.src = "https://assets.emergent.sh/scripts/emergent-main.js";
+                document.head.appendChild(script);
+            }
+        </script>
     </head>
     <body>
         <noscript>You need to enable JavaScript to run this app.</noscript>
         <div id="root">
           <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:#F8F9FC;color:#1E1B4B;font:600 16px system-ui,sans-serif;text-align:center;padding:24px">
-            <span>R-Conekta · A iniciar aplicação</span>
-            <a href="/login" style="color:#5B21B6;font-size:14px">Abrir novamente</a>
+            <span>RR Club · Abrindo o app</span>
+            <a href="/" style="color:#5B21B6;font-size:14px">Abrir novamente</a>
           </div>
         </div>
         <!--
@@ -52,6 +56,7 @@
       To create a production bundle, use `npm run build` or `yarn build`.
     -->
         <script>
+        if ("%REACT_APP_PREVIEW_MODE%" !== "true") {
             !(function (t, e) {
                 var o, n, p, r;
                 e.__SV ||
@@ -121,6 +126,7 @@
                     capturePerformance: false,
                 },
             });
+        }
         </script>
     </body>
 </html>
