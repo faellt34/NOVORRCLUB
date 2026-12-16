@@ -46,4 +46,5 @@ def quote_minor(gross, discount_pct, commission_pct, currency):
         "discount_minor": discount_cents,
         "net_minor": net,
         "commission_percent_snapshot": str(commission),
+        "commission_minor": int((Decimal(gross_cents) * commission / 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)),
     }

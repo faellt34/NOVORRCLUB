@@ -262,6 +262,15 @@ def test_non_pix_config_session_expired_before_delivery(env):
     pix.stripe_client().v1.checkout.sessions.expire.assert_called_once()
     assert 'checkout_url' not in env[0].payment_transactions.items[0]
 
+def test_pix_half_cent_p5_quote_matches_checkout_amount(env):
+    b=body();b.amount=10.10
+    run(pix.partner_checkout(b,{'partner_id':'p'}))
+    tx=env[0].payment_transactions.items[0]
+    assert (tx['gross_cents'],tx['net_cents'],tx['influencer_cents'])==(1010,959,51)
+    assert (tx['partner_cents'],tx['platform_cents'])==(808,100)
+    assert tx['net_cents']==tx['partner_cents']+tx['influencer_cents']+tx['platform_cents']
+
+
 def test_fixed_split_rounded_cents_residual_platform(env):
     b=body();b.amount=35.35
     run(pix.partner_checkout(b,{'partner_id':'p'}))
