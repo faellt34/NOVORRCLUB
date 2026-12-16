@@ -19,8 +19,35 @@ import { PixBillStatus } from "../components/PixBillStatus";
 
 const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
-export default function PartnerDashboard() {
-  const { user, refreshUnread } = useApp();
+const DEMO_CODE = "RR-DEMO";
+function createDemoApi() {
+  const campaign = { id: "demo", code: DEMO_CODE, cupom: DEMO_CODE, nome: "Campanha fictícia", desconto: 5, comissao: 5, influencer: "Criador fictício", currency: "eur", status: "Ativa" };
+  const receipts = new Map();
+  return {
+    async get(path) {
+      if (path === "/dashboard/partner") return { data: { partner: { id: "demo", nome: "Loja demonstrativa", currency: "eur" }, totals: { count: 0, revenue: 0, discounts: 0, commission: 0, ticket: 0 }, trend: {}, leaderboard: [], redemptions: [], campaigns: [] } };
+      if (path === "/public/p5/config") return { data: { currencies: {} } };
+      if (path === "/partner/connect/status") return { data: { connected: false, available: false, status_verified: false } };
+      if (path === "/coupons/preview/" + DEMO_CODE) return { data: campaign };
+      throw new Error("Código de demonstração: " + DEMO_CODE);
+    },
+    async post(path, body) {
+      if (path !== "/redemptions" || body.code.trim().toUpperCase() !== DEMO_CODE || !Number.isFinite(body.amount) || body.amount <= 0 || body.amount > 10000) throw new Error("Use RR-DEMO e um valor fictício até €10.000. Nenhuma operação real está disponível.");
+      const key = Math.round(body.amount * 100);
+      if (receipts.has(key)) return { data: { duplicate: true, record: receipts.get(key) } };
+      const record = { id: "DEMO-" + (receipts.size + 1), coupon: DEMO_CODE, amount: key / 100, commission: 0, currency: "eur", rate: 0 };
+      receipts.set(key, record);
+      return { data: { duplicate: false, record } };
+    },
+  };
+}
+
+export default function PartnerDashboard({ demo = false }) {
+  const isDemo = demo && process.env.REACT_APP_PREVIEW_MODE === "true";
+  const { user: accountUser, refreshUnread } = useApp();
+  const [demoApi] = useState(() => isDemo ? createDemoApi() : null);
+  const partnerApi = isDemo ? demoApi : api;
+  const user = isDemo ? { nome: "Loja demonstrativa" } : accountUser;
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [code, setCode] = useState("");
@@ -49,7 +76,7 @@ export default function PartnerDashboard() {
     if (ev.tipo === "desligado") { setLive(false); return; }
     if (ev.tipo === "pagamento_atualizado") { load(); return; }
     if (ev.tipo === "redencao_registada") { load(); return; }
-  });
+  }, { enabled: !isDemo });
 
   useEffect(() => {
     const p = new URLSearchParams(window.location.search).get("connect");
@@ -62,24 +89,24 @@ export default function PartnerDashboard() {
     let cancelled = false;
     const check = async () => {
       if (data?.partner?.currency === "brl") {
-        const { data: availability } = await api.get("/public/pix/availability");
+        const { data: availability } = await partnerApi.get("/public/pix/availability");
         if (!cancelled) setPixAvailable(!!availability.accepting_new_payments);
         if (!availability.configured) {
           if (!cancelled) setConnect({ connected: false, available: false });
           return;
         }
       }
-      const response = await api.get(data?.partner?.currency === "brl" ? "/partner/pix/connect/status" : "/partner/connect/status");
+      const response = await partnerApi.get(data?.partner?.currency === "brl" ? "/partner/pix/connect/status" : "/partner/connect/status");
       if (!cancelled) setConnect(response.data);
     };
     check().catch(() => { if (!cancelled) setConnect({ connected: false, available: false, status_verified: false, reason: "Não foi possível verificar os recebimentos. Tente novamente mais tarde." }); });
     return () => { cancelled = true; };
-  }, [data?.partner?.currency, data?.partner?.id]);
+  }, [data?.partner?.currency, data?.partner?.id, partnerApi]);
 
   const startConnect = async () => {
     setConnecting(true);
     try {
-      const { data: res } = await api.post(data?.partner?.currency === "brl" ? "/partner/pix/connect/onboard" : "/partner/connect/onboard", { origin_url: window.location.origin });
+      const { data: res } = await partnerApi.post(data?.partner?.currency === "brl" ? "/partner/pix/connect/onboard" : "/partner/connect/onboard", { origin_url: window.location.origin });
       if (res.available === false) { toast.info(res.reason, { duration: 9000 }); setConnect((c) => ({ ...(c || {}), available: false })); setConnecting(false); return; }
       window.location.href = res.url;
     } catch (err) { toast.error(apiError(err)); setConnecting(false); }
@@ -87,27 +114,27 @@ export default function PartnerDashboard() {
 
   const saveIban = async (e) => {
     e.preventDefault();
-    try { await api.post("/partner/iban", { iban, titular: user.nome }); toast.success("IBAN guardado — usado para receber os pagamentos online"); setIbanEdit(false); load(); }
+    try { await partnerApi.post("/partner/iban", { iban, titular: user.nome }); toast.success("IBAN guardado — usado para receber os pagamentos online"); setIbanEdit(false); load(); }
     catch (err) { toast.error(apiError(err)); }
   };
 
-  const load = useCallback(() => { setLoadError(""); return api.get("/dashboard/partner").then((r) => setData(r.data)).catch((e) => { setLoadError(apiError(e)); }); }, []);
+  const load = useCallback(() => { setLoadError(""); return partnerApi.get("/dashboard/partner").then((r) => setData(r.data)).catch((e) => { setLoadError(apiError(e)); }); }, [partnerApi]);
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
     const c = code.trim().toUpperCase();
     if (c.length < 4) { setPreview(null); return; }
-    const t = setTimeout(() => api.get(`/coupons/preview/${encodeURIComponent(c)}`).then((r) => setPreview(r.data)).catch(() => setPreview(null)), 250);
+    const t = setTimeout(() => partnerApi.get(`/coupons/preview/${encodeURIComponent(c)}`).then((r) => setPreview(r.data)).catch(() => setPreview(null)), 250);
     return () => clearTimeout(t);
-  }, [code]);
+  }, [code, partnerApi]);
 
   useEffect(() => {
     let active = true;
-    api.get("/public/p5/config")
+    partnerApi.get("/public/p5/config")
       .then(({ data }) => { if (active) setP5Currencies(data?.currencies || {}); })
       .catch(() => { if (active) setP5Currencies({}); });
     return () => { active = false; };
-  }, []);
+  }, [partnerApi]);
 
   const p5EligibleCampaign = preview && Number(preview.desconto) === 5 && Number(preview.comissao) === 5 && Boolean(preview.influencer_id);
   const p5Mode = Boolean(p5EligibleCampaign && p5Currencies[String(preview.currency || data?.partner?.currency || "eur").toLowerCase()]);
@@ -129,7 +156,7 @@ export default function PartnerDashboard() {
           toast.error("Leia o QR P5 desta sessão do cliente. O QR genérico não autoriza uma cobrança.");
           return;
         }
-        const { data: bill } = await api.post("/partner/p5/charges", {
+        const { data: bill } = await partnerApi.post("/partner/p5/charges", {
           code, scan_ref: p5ScanRef, gross_amount: parsedAmount, idempotency_key: idemKey,
         });
         setP5Bill(bill);
@@ -139,12 +166,13 @@ export default function PartnerDashboard() {
       }
       if (preview?.currency === "brl") {
         if (!pixAvailable) { toast.info("Pix ainda não está liberado para cobranças nesta plataforma."); return; }
-        const { data: bill } = await api.post("/partner/pix/checkout", { code, amount: parsedAmount, origin_url: window.location.origin, request_id: idemKey });
+        const { data: bill } = await partnerApi.post("/partner/pix/checkout", { code, amount: parsedAmount, origin_url: window.location.origin, request_id: idemKey });
         setPixBill(bill);
         toast.success("Cobrança Pix criada. Aguarde a confirmação do pagamento.");
         return;
       }
-      const { data: res } = await api.post("/redemptions", { code, amount: parsedAmount, idempotency_key: idemKey });
+      const { data: res } = await partnerApi.post("/redemptions", { code, amount: parsedAmount, idempotency_key: idemKey });
+      if (isDemo) { toast[res.duplicate ? "warning" : "success"](res.duplicate ? "Simulação repetida: nenhum novo registo." : "Código validado na simulação. Nenhuma cobrança ou venda."); setLastReceipt(res.record); return; }
       if (res.duplicate) toast.warning("Pedido repetido — redenção já registada (idempotência server-side).");
       else toast.success(`Venda validada! Comissão de ${moneyIn(res.record.commission, res.record.currency || "eur")} registada (taxa travada ${(res.record.rate * 100).toFixed(0)}%).`);
       setLastReceipt(res.record);
@@ -207,8 +235,8 @@ export default function PartnerDashboard() {
         <div id="validar" tabIndex={-1} data-testid="coupon-validation-card" className="card-soft p-4 sm:p-5 scroll-mt-20">
           <h3 className="text-lg font-semibold text-slate-900 mb-1">{p5Mode ? "P5 · Aprovar conta do cliente" : "Validação de Cupom"}</h3>
           <p className="text-xs text-slate-500 mb-4">{p5Mode ? "Leia o QR P5 do telemóvel do cliente; confirme o valor original da conta. O cliente paga depois." : "Escaneie o QR do cliente ou digite o código"}</p>
-              <button type="button" data-testid="open-scanner-button" onClick={() => setScannerOpen(true)} className="w-full min-h-12 px-3 rounded-xl bg-purple-700 hover:bg-purple-600 text-white flex items-center justify-center gap-2 font-semibold text-sm btn-press" aria-label="Ler código QR">
-                <ScanLine className="w-[18px] h-[18px]" aria-hidden="true" /> Ler QR
+              <button type="button" data-testid="open-scanner-button" onClick={() => isDemo ? setCode(DEMO_CODE) : setScannerOpen(true)} className="w-full min-h-12 px-3 rounded-xl bg-purple-700 hover:bg-purple-600 text-white flex items-center justify-center gap-2 font-semibold text-sm btn-press" aria-label={isDemo ? "Simular leitura do QR" : "Ler código QR"}>
+                <ScanLine className="w-[18px] h-[18px]" aria-hidden="true" /> {isDemo ? "Simular QR" : "Ler QR"}
               </button>
           <form onSubmit={handleValidate} className="mt-4 space-y-3">
             <div className="flex flex-col gap-1.5">
@@ -217,7 +245,7 @@ export default function PartnerDashboard() {
                 const raw = e.target.value;
                 if (raw.startsWith("https://")) onDetected(raw);
                 else { setCode(raw); setP5ScanRef(""); setP5ScanRejected(false); setP5Bill(null); setIdemKey(newKey()); }
-              }} placeholder="Ex.: ROBSON-LUXE-25" className="min-h-12 text-base font-coupon uppercase rounded-xl bg-slate-50" />
+              }} placeholder={isDemo ? DEMO_CODE : "Ex.: ROBSON-LUXE-25"} className="min-h-12 text-base font-coupon uppercase rounded-xl bg-slate-50" />
             </div>
             {code.trim().length >= 4 && (
               <div data-testid="coupon-preview" className={`text-xs px-3 py-2 rounded-lg ${preview?.status === "Ativa" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"}`}>
@@ -253,7 +281,7 @@ export default function PartnerDashboard() {
               </div>
             )}
             <button type="submit" disabled={submitting || (preview?.currency === "brl" && !pixAvailable)} data-testid="validate-coupon-button" className="w-full min-h-12 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-white text-sm font-semibold btn-press">
-              {submitting ? "A processar..." : p5Mode ? "Aprovar conta P5 (sem cobrar)" : preview?.currency === "brl" ? pixAvailable ? "Gerar cobrança Pix" : "Pix aguarda ativação" : "Validar Venda"}
+              {submitting ? "A processar..." : p5Mode ? "Aprovar conta P5 (sem cobrar)" : preview?.currency === "brl" ? pixAvailable ? "Gerar cobrança Pix" : "Pix aguarda ativação" : isDemo ? "Validar código fictício" : "Validar Venda"}
             </button>
           </form>
           {p5Bill && (
@@ -276,8 +304,8 @@ export default function PartnerDashboard() {
             <div data-testid="last-receipt" className="mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-100 flex items-start gap-2 fade-up">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
               <div className="text-xs text-emerald-800">
-                <p className="font-semibold">Redenção {lastReceipt.id} registada</p>
-                <p>{lastReceipt.coupon} · {moneyIn(lastReceipt.amount, lastReceipt.currency || "eur")} · comissão {moneyIn(lastReceipt.commission, lastReceipt.currency || "eur")} (taxa travada {(lastReceipt.rate * 100).toFixed(0)}%)</p>
+                <p className="font-semibold">{isDemo ? "Simulação " + lastReceipt.id + " · sem venda real" : "Redenção " + lastReceipt.id + " registada"}</p>
+                {!isDemo && <p>{lastReceipt.coupon} · {moneyIn(lastReceipt.amount, lastReceipt.currency || "eur")} · comissão {moneyIn(lastReceipt.commission, lastReceipt.currency || "eur")} (taxa travada {(lastReceipt.rate * 100).toFixed(0)}%)</p>}
               </div>
             </div>
           )}
@@ -314,9 +342,9 @@ export default function PartnerDashboard() {
         </div>
       <section id="recebimentos" tabIndex={-1} aria-labelledby="partner-receiving-title" className="scroll-mt-20 space-y-3">
         <h2 id="partner-receiving-title" className="text-lg font-semibold text-slate-900">Recebimentos</h2>
-      <PartnerOnboarding currency={data.partner?.currency || "eur"} hasIban={!!data.partner?.iban} connect={connect} hasCampaign={campaigns.some((c) => c.status === "Ativa")} onIban={() => { setIban(data.partner?.iban || ""); setIbanEdit(true); document.getElementById("partner-iban-card")?.scrollIntoView({ behavior: "smooth" }); }} onConnect={startConnect} />
+      {!isDemo && <PartnerOnboarding currency={data.partner?.currency || "eur"} hasIban={!!data.partner?.iban} connect={connect} hasCampaign={campaigns.some((c) => c.status === "Ativa")} onIban={() => { setIban(data.partner?.iban || ""); setIbanEdit(true); document.getElementById("partner-iban-card")?.scrollIntoView({ behavior: "smooth" }); }} onConnect={startConnect} />}
 
-      {data.partner?.currency !== "brl" && <div data-testid="partner-iban-card" id="partner-iban-card" className="card-soft p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+      {!isDemo && data.partner?.currency !== "brl" && <div data-testid="partner-iban-card" id="partner-iban-card" className="card-soft p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
         <div className="flex items-center gap-3">
           <span className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"><Landmark className="w-5 h-5" /></span>
           <div>
@@ -344,7 +372,7 @@ export default function PartnerDashboard() {
             </p>
           </div>
         </div>
-        {(data.partner?.currency === "brl" ? !connect?.receiving_ready : !(connect?.charges_enabled && connect?.payouts_enabled)) && <button data-testid="partner-connect-button" disabled={connecting || connect === null || connect.status_verified === false || (data.partner?.currency === "brl" && connect.available === false)} onClick={startConnect} className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-white text-xs font-semibold btn-press shrink-0">{connecting ? "A abrir Stripe..." : connect?.connected ? "Continuar onboarding" : "Ativar split automático"}</button>}
+        {(!isDemo && (data.partner?.currency === "brl" ? !connect?.receiving_ready : !(connect?.charges_enabled && connect?.payouts_enabled))) && <button data-testid="partner-connect-button" disabled={connecting || connect === null || connect.status_verified === false || (data.partner?.currency === "brl" && connect.available === false)} onClick={startConnect} className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-white text-xs font-semibold btn-press shrink-0">{connecting ? "A abrir Stripe..." : connect?.connected ? "Continuar onboarding" : "Ativar split automático"}</button>}
       </div>
 
       </section>
@@ -379,7 +407,7 @@ export default function PartnerDashboard() {
 </div>
       </details>
 
-      <QrScannerDialog open={scannerOpen} onOpenChange={setScannerOpen} onDetected={onDetected} preserveRaw />
+      {!isDemo && <QrScannerDialog open={scannerOpen} onOpenChange={setScannerOpen} onDetected={onDetected} preserveRaw /> }
       <CouponQrDialog campaign={qrCampaign} open={!!qrCampaign} onOpenChange={(o) => !o && setQrCampaign(null)} />
 
       <div id="campanhas" tabIndex={-1} data-testid="partner-campaigns-card" className="card-soft scroll-mt-20 p-5">
