@@ -10,7 +10,7 @@ const steps = [
 export default function PublicHome() {
   return (
     <main className="min-h-screen bg-[#f7f6fc] text-[#19152e]">
-      <a href="#rr-conteudo" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-4">Ir para o conteúdo</a>
+      <button type="button" onClick={() => { const main = document.getElementById("rr-conteudo"); main?.focus({ preventScroll: true }); main?.scrollIntoView({ block: "start" }); }} className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-4">Ir para o conteúdo</button>
       <header className="border-b border-[#e7e1f4] bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
           <div className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
@@ -20,7 +20,7 @@ export default function PublicHome() {
           <Link to="/login" className="inline-flex min-h-[44px] items-center rounded-full border border-[#d9cdec] px-4 text-sm font-bold text-[#3d236b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Entrar</Link>
         </div>
       </header>
-      <div id="rr-conteudo" className="mx-auto max-w-6xl px-5 pb-12 pt-9 sm:px-8 md:pt-16">
+      <div id="rr-conteudo" tabIndex={-1} className="mx-auto max-w-6xl px-5 pb-12 pt-9 sm:px-8 md:pt-16">
         <section aria-labelledby="rr-titulo" className="grid items-center gap-7 md:grid-cols-2 md:gap-16">
           <div>
             <p className="mb-3 text-xs font-bold uppercase tracking-[.15em] text-[#5b408c]">Para lojas e criadores locais</p>
