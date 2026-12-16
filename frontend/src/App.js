@@ -1,5 +1,5 @@
 import "@/App.css";
-import { BrowserRouter, HashRouter, Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
+import { BrowserRouter, HashRouter, Routes, Route, Navigate, Outlet, Link, useLocation } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { AppProvider, useApp } from "@/context/AppContext";
 import { I18nProvider } from "@/context/I18nContext";
@@ -69,9 +69,10 @@ function App() {
     <I18nProvider>
     <AppProvider>
       <Router>
-        {preview && <div role="status" className="relative z-50 bg-amber-100 px-4 py-2 text-center text-xs font-semibold text-amber-950">Prévia visual · sem dados reais, login ou pagamentos. Não introduza credenciais.</div>}
+        {preview && <div role="status" className="relative z-50 bg-amber-100 px-4 py-2 text-center text-xs font-semibold text-amber-950">Prévia visual · sem dados reais, login ou pagamentos. Não introduza credenciais. <Link className="underline" to="/demo/parceiro">Abrir balcão de demonstração</Link></div>}
         <Routes>
           <Route path="/" element={<PublicEntry />} />
+          {preview && <Route path="/demo/parceiro" element={<main className="mx-auto max-w-5xl p-4"><PartnerDashboard demo /></main>} />}
           <Route path="/privacidade" element={<Privacy />} />
           <Route path="/c/:code" element={<PublicCoupon />} />
           <Route element={<PublicOnly />}>
