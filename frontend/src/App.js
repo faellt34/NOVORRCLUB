@@ -6,6 +6,7 @@ import { I18nProvider } from "@/context/I18nContext";
 import Privacy from "@/pages/Privacy";
 import Register from "@/pages/Register";
 import PublicCoupon from "@/pages/PublicCoupon";
+import PublicHome from "@/pages/PublicHome";
 import AppLayout from "@/components/layout/AppLayout";
 import Login from "@/pages/Login";
 import InfluencerDashboard from "@/pages/InfluencerDashboard";
@@ -45,10 +46,19 @@ const Protected = ({ roles }) => {
   return <Outlet />;
 };
 
+const PublicEntry = () => {
+  const { user } = useApp();
+  const location = useLocation();
+  if (user === undefined) return <Splash />;
+  const destination = user ? rrHomeForRole(user.role, location.search) : "/";
+  return destination === "/" ? <PublicHome /> : <Navigate to={destination} replace />;
+};
+
 const PublicOnly = () => {
   const { user } = useApp();
+  const location = useLocation();
   if (user === undefined) return <Splash />;
-  if (user) return <Navigate to={ROLE_HOME[user.role]} replace />;
+  if (user) return <Navigate to={rrHomeForRole(user.role)} replace />;
   return <Outlet />;
 };
 
@@ -61,6 +71,7 @@ function App() {
       <Router>
         {preview && <div role="status" className="relative z-50 bg-amber-100 px-4 py-2 text-center text-xs font-semibold text-amber-950">Prévia visual · sem dados reais, login ou pagamentos. Não introduza credenciais.</div>}
         <Routes>
+          <Route path="/" element={<PublicEntry />} />
           <Route path="/privacidade" element={<Privacy />} />
           <Route path="/c/:code" element={<PublicCoupon />} />
           <Route element={<PublicOnly />}>
@@ -71,7 +82,6 @@ function App() {
           </Route>
           <Route element={<Protected />}>
             <Route element={<AppLayout />}>
-              <Route path="/" element={<RoleRedirect />} />
               <Route path="/payment/success" element={<PaymentResult />} />
               <Route path="/payment/cancel" element={<PaymentResult cancelled />} />
               <Route path="/mensagens" element={<Messages />} />
