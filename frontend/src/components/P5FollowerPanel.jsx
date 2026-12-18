@@ -99,12 +99,19 @@ export default function P5FollowerPanel({ code, currency, onPaymentStart, checko
         check();
       }
     };
+    const onPageShow = (event) => {
+      if (event.persisted) onVisible();
+    };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onVisible);
+    window.addEventListener("pageshow", onPageShow);
     check();
     return () => {
       cancelled = true;
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onVisible);
+      window.removeEventListener("pageshow", onPageShow);
     };
   }, [session?.session_token, session?.expires_at, code, pollVersion]);
 
